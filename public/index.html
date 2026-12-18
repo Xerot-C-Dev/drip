@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DRIP-OS</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700;12..96,800&display=swap">
+<style>
+:root{--ink:#141b30;--panel:#1d2640;--bone:#efe8da;--thread:#e8b64a;--mute:#8e97b3;--line:#3a4570}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:var(--ink);color:var(--bone);font:16px/1.5 'Bricolage Grotesque',system-ui,sans-serif;padding:max(20px,env(safe-area-inset-top)) 20px 48px}
+main,.view{max-width:880px;margin:0 auto}
+[hidden]{display:none!important}
+h1{margin:0;font-size:34px;font-weight:800;letter-spacing:-.03em}
+header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+#date,.note,.empty{color:var(--mute);font-size:14px}
+nav{display:flex;gap:4px;border-bottom:1.5px solid var(--line);margin-bottom:24px;overflow-x:auto}
+nav button{background:none;border:0;color:var(--mute);font:700 16px inherit;font-family:inherit;padding:10px 14px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1.5px;white-space:nowrap}
+nav button[aria-selected=true]{color:var(--bone);border-color:var(--thread)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--thread);outline-offset:2px}
+section{display:none}section.on{display:block}
+.btn{padding:12px 20px;background:var(--thread);border:0;color:#15130f;font:700 16px inherit;font-family:inherit;border-radius:3px;cursor:pointer}
+.btn.ghost{background:none;border:1.5px solid var(--bone);color:var(--bone)}
+.btn:disabled{opacity:.5}
+input,select,textarea{width:100%;padding:12px;background:var(--panel);color:var(--bone);border:1.5px solid var(--line);border-radius:3px;font:inherit}
+textarea{min-height:90px;resize:vertical}
+label{display:block;margin:16px 0 6px;font-weight:700}
+.row{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}.row input{flex:1;min-width:180px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.tag{border-radius:6px;padding:24px;color:#15130f;outline:2px dashed rgba(21,19,15,.4);outline-offset:-10px}
+.tag:nth-child(4n+1){background:#d9cdb4}.tag:nth-child(4n+2){background:#e8b64a}.tag:nth-child(4n+3){background:#b9c7d6}.tag:nth-child(4n){background:#e3bfa3}
+.tag h2{margin:0 0 8px;font-size:20px;font-weight:800;letter-spacing:-.02em}.tag p{margin:0}
+.tag.big{grid-column:1/-1}.tag.big p{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+ul.chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+.chip{display:flex;align-items:center;gap:8px;background:var(--panel);border:1.5px solid var(--line);padding:6px 6px 6px 14px;border-radius:3px}
+.chip button{background:none;border:0;color:var(--mute);font-size:18px;cursor:pointer;padding:2px 8px}
+.keep{background:var(--panel);padding:6px 12px;border-radius:3px;border:1.5px dashed var(--line)}
+h3{margin:22px 0 8px;font-size:15px;color:var(--mute);font-weight:700}
+.err{color:#ff9d8a;margin:12px 0}.warn{background:#3a2a1c;border:1.5px solid var(--thread);padding:12px;border-radius:3px;margin-bottom:16px}
+#gate{max-width:360px;margin:12vh auto 0}
+/* swipe */
+#swipe{display:flex;flex-direction:column;align-items:center}
+#deck{position:relative;width:100%;max-width:340px;height:420px;margin:24px 0 18px}
+.card{position:absolute;inset:0;border-radius:6px;padding:26px;display:flex;flex-direction:column;justify-content:flex-end;touch-action:none;user-select:none;color:#15130f;outline:2px dashed rgba(21,19,15,.45);outline-offset:-12px}
+.card.back{transform:scale(.95) translateY(12px);filter:brightness(.8)}
+.card em{position:absolute;top:30px;left:30px;font-size:62px;font-style:normal}
+.card h2{margin:0;font-size:36px;font-weight:800;line-height:1;letter-spacing:-.03em}
+.card small{margin-top:8px;font-size:14px;opacity:.75}
+.stamp{position:absolute;top:26px;right:26px;padding:4px 10px;border:2px solid;font-weight:800;opacity:0;transform:rotate(8deg)}
+.sw{display:flex;gap:14px;width:100%;max-width:340px}.sw button{flex:1}
+#df{width:100%;max-width:340px}
+@media (prefers-reduced-motion:reduce){.card{transition:none!important}}
+</style>
+</head>
+<body>
+
+<main id="gate" hidden>
+  <h1>DRIP-OS</h1>
+  <p class="note">Your personal style system. Enter your opening code.</p>
+  <form class="row" id="gf"><label for="code" hidden>Opening code</label><input id="code" type="password" inputmode="numeric" placeholder="Opening code" required autocomplete="off"><button class="btn">Open</button></form>
+  <div class="err" id="gerr"></div>
+</main>
+
+<div class="view" id="swipe" hidden>
+  <h1>Your Style DNA</h1>
+  <p class="note">Swipe right to keep it, left to drop it.</p>
+  <div id="deck" aria-live="polite"></div>
+  <div class="sw" id="sbtns"><button class="btn ghost" id="no">Drop</button><button class="btn" id="yes">Keep</button></div>
+  <p class="note" id="count"></p>
+  <form id="df" hidden>
+    <label for="skin">Skin type</label>
+    <select id="skin"><option>oily</option><option>dry</option><option>combination</option><option>sensitive</option><option>normal</option></select>
+    <label for="hair">Hair</label>
+    <select id="hair"><option>short and straight</option><option>short and wavy/curly</option><option>long and straight</option><option>long and wavy/curly</option></select>
+    <label for="budget">Typical spend per item</label>
+    <select id="budget"><option>under Rs 1500</option><option>Rs 1500 to 4000</option><option>above Rs 4000</option></select>
+    <label for="avoid">Ingredients or fabrics to avoid</label>
+    <input id="avoid" placeholder="e.g. fragrance, wool">
+    <label for="city">Your city (for weather)</label>
+    <input id="city" placeholder="e.g. Chandigarh" required>
+    <p><button class="btn" type="submit">Save my Style DNA</button></p>
+  </form>
+</div>
+
+<main id="app" hidden>
+  <header><h1>DRIP-OS</h1><span id="date"></span></header>
+  <div class="warn" id="keywarn" hidden>The server has no GEMINI_API_KEY yet. Add it in Vercel (Settings, Environment Variables) and redeploy, or the AI parts will not work.</div>
+  <nav role="tablist" id="tabs">
+    <button role="tab" data-t="today" aria-selected="true">Today</button>
+    <button role="tab" data-t="wardrobe" aria-selected="false">Wardrobe</button>
+    <button role="tab" data-t="buy" aria-selected="false">Buy check</button>
+    <button role="tab" data-t="care" aria-selected="false">Care</button>
+    <button role="tab" data-t="radar" aria-selected="false">Radar</button>
+    <button role="tab" data-t="profile" aria-selected="false">Profile</button>
+  </nav>
+
+  <section id="today" class="on">
+    <button class="btn" id="gen">Style my day</button>
+    <p class="note" id="wx"></p>
+    <div class="grid" id="cards"><p class="empty">Press the button for your outfit, the twist, skin and hair tips, and your gap pick.</p></div>
+  </section>
+
+  <section id="wardrobe">
+    <form class="row" id="wf"><label for="wi" hidden>Add clothes</label><input id="wi" placeholder="black oxford shirt, white sneakers, olive chinos"><button class="btn">Add to wardrobe</button></form>
+    <ul class="chips" id="wl"></ul>
+  </section>
+
+  <section id="buy">
+    <p class="note">Thinking of buying something? The Regret Firewall argues against it before you spend.</p>
+    <form id="bf">
+      <label for="bi">What is it?</label><input id="bi" placeholder="e.g. beige trench coat" required>
+      <label for="bp">Price (Rs)</label><input id="bp" inputmode="numeric" placeholder="e.g. 3499" required>
+      <p><button class="btn" id="bgo">Run the Regret Firewall</button></p>
+    </form>
+    <div class="grid" id="bres"></div>
+  </section>
+
+  <section id="care">
+    <label for="rt">What you use now (your routine)</label>
+    <textarea id="rt" placeholder="AM: gentle cleanser, vitamin C, sunscreen. PM: cleanser, retinol 2x week, moisturiser. Hair: sulfate-free shampoo."></textarea>
+    <label for="ing">Paste a product's ingredient list or name</label>
+    <textarea id="ing" placeholder="Aqua, glycerin, niacinamide, salicylic acid..."></textarea>
+    <p><button class="btn" id="cgo">Check this product</button></p>
+    <div class="grid" id="cres"></div>
+  </section>
+
+  <section id="radar">
+    <p class="note">What is trending this season, scored against your Style DNA. Or plan a look for an event.</p>
+    <p><button class="btn" id="tgo">Scan trends for me</button></p>
+    <div class="grid" id="tres"></div>
+    <form id="ef" style="margin-top:28px"><label for="ev">Event coming up</label><input id="ev" placeholder="e.g. friend's wedding, 14 Jan, evening, outdoors" required><p><button class="btn" id="ego">Plan my look</button></p></form>
+    <div class="grid" id="eres"></div>
+  </section>
+
+  <section id="profile">
+    <form class="row" id="cf"><label for="ci" hidden>City</label><input id="ci" placeholder="City for weather"><button class="btn ghost">Set city</button></form>
+    <div id="dna"></div>
+    <h3>Telegram</h3><p class="note" id="tgs">Checking…</p>
+    <h3>System check</h3><ul class="chips" id="diag"></ul>
+    <p class="row" style="margin-top:24px">
+      <button class="btn ghost" id="redo">Redo Style DNA swipes</button>
+      <button class="btn ghost" id="exp">Download backup</button>
+      <button class="btn ghost" id="imp">Restore backup</button>
+      <input type="file" id="impf" accept=".json" hidden>
+    </p>
+    <p class="note">Your data lives in this browser. Download a backup before clearing browser data or switching devices.</p>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const L={season:'This season',trends:'Trends scored for you',skip:'Skip this one',buyNow:'Worth buying now',look:'The look',buy:'What to buy',prep:'Skin and hair prep',timeline:'Timeline',fit:"Today's fit",twist:'The twist',care:'Skin and hair',gap:'Gap pick',regret:'Regret Firewall',verdict:'Verdict',against:'The case against',for:'The case for',costPerWear:'Cost per wear',alternative:'A smarter move',conflicts:'Conflicts',why:'Why it fits you',how_to_use:'Where it goes',answer:'Result'};
+let CODE=localStorage.getItem('drip_code')||'';
+let S={wardrobe:[]};try{S={wardrobe:[],...JSON.parse(localStorage.getItem('drip_data')||'{}')}}catch{}
+let pushT;
+const save=()=>{S.updated=Date.now();localStorage.setItem('drip_data',JSON.stringify(S));clearTimeout(pushT);pushT=setTimeout(()=>{const {hasKey,...P}=S;ai('sync_put',{profile:P}).catch(()=>{})},800)};
+
+async function ai(task,extra={}){
+  const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:CODE,task,profile:{dna:S.dna,wardrobe:S.wardrobe,city:S.city,routine:S.routine},...extra})});
+  const t=await r.text();let j;try{j=JSON.parse(t)}catch{throw new Error('Server error. Check Vercel logs. ('+t.slice(0,80)+')')}
+  if(!r.ok)throw new Error(j.error||'Request failed');return j}
+function cards(el,data){const big=data.verdict?'verdict':null;
+  el.innerHTML=Object.entries(data).map(([k,v])=>`<div class="tag${k===big?' big':''}"><h2>${esc(L[k]||k)}</h2><p>${esc(typeof v==='string'?v:JSON.stringify(v))}</p></div>`).join('')}
+async function run(btn,el,task,extra){btn.disabled=true;el.innerHTML='<p class="empty">Working on it…</p>';
+  try{const j=await ai(task,extra);cards(el,j.data);return j}catch(x){el.innerHTML=`<p class="err">${esc(x.message)}</p>`}finally{btn.disabled=false}}
+
+/* gate */
+function show(id){['gate','swipe','app'].forEach(v=>$(v).hidden=v!==id)}
+function route(){S.dna?startApp():(show('swipe'),draw())}
+$('gf').onsubmit=async e=>{e.preventDefault();CODE=$('code').value.trim();$('gerr').textContent='';
+  try{const j=await ai('ping');localStorage.setItem('drip_code',CODE);boot()}catch(x){$('gerr').textContent=x.message}};
+async function boot(){
+  try{const j=await ai('ping');S.hasKey=j.hasKey}catch{return show('gate')}
+  try{const c=await ai('sync_get'),P=c.state&&c.state.profile;
+    if(P&&(P.updated||0)>(S.updated||0)){S={wardrobe:[],...P,hasKey:S.hasKey};localStorage.setItem('drip_data',JSON.stringify(S))}
+    else if(S.dna&&!P)save()}catch{}
+  route();setup()}
+async function setup(){
+  try{const d=(await ai('setup')).diag;
+    $('tgs').innerHTML=d.bot?(d.linked?'Linked. Your Fit of the Day arrives on Telegram at 7am IST.':`Open <a style="color:var(--thread)" href="https://t.me/${esc(d.bot)}">@${esc(d.bot)}</a> and send your opening code to link it.`):esc('Bot problem: '+(d.botError||'unknown'));
+    $('diag').innerHTML=[['Gemini AI',d.gemini?('models: '+(d.geminiModels||'?')):'GEMINI_API_KEY missing'],['Telegram bot',d.bot?'ok':d.botError],['Webhook',d.webhook],['Cloud sync',d.cloud]].map(r=>`<li class="keep">${esc(r[0])}: ${esc(r[1]||'n/a')}</li>`).join('');
+    if(!d.gemini)$('keywarn').hidden=false}catch(x){$('tgs').textContent=x.message}}
+(async()=>{if(!CODE)return show('gate');boot()})();
+
+/* swipe */
+const D=[
+['style','Old money','Linen, loafers, quiet logos','🏛️','#d9cdb4'],['style','Streetwear','Graphic tees, cargos, loud kicks','🛹','#e8b64a'],
+['style','Clean minimal','Few colours, perfect fits','◻️','#e6e6e1'],['style','Techwear','Technical fabrics, straps, black','⛓️','#9aa3b8'],
+['style','Indo-fusion','Kurtas with sneakers, modern ethnic','🪔','#d98a5b'],['style','Smart casual','Chinos, oxford shirts, clean sneakers','👔','#b9c7d6'],
+['style','Athleisure','Joggers, tech tees, comfort first','🏃','#b8d4b0'],['palette','Earth tones','Sand, olive, rust, tan','🌾','#c9a977'],
+['palette','Monochrome','Black, grey, white only','🖤','#cfcfcf'],['palette','Pastels','Soft blue, sage, blush, lilac','🫧','#d5c6e8'],
+['palette','Jewel tones','Emerald, burgundy, sapphire','💎','#8fb8a8'],['fit','Oversized','Boxy and loose, drop shoulders','🧺','#e3bfa3'],
+['fit','Tailored slim','Sharp, close to the body','📐','#b6bfd4'],['fit','Relaxed straight','Easy, not baggy, not tight','🪑','#cdd6b4'],
+['shoes','Chunky sneakers','Statement soles','👟','#e8c1b5'],['shoes','Loafers and derbies','Leather, polished','👞','#c7b299'],
+['shoes','Boots','Chelsea, combat, work boots','🥾','#b59e84'],['care','Minimal skincare','3 steps, no fuss','🧴','#bfd8de'],
+['care','Full routine','Layered, ingredient-led','🧪','#d6c3e0'],['care','Sharp grooming','Beard, haircut, fragrance','💈','#d9d0b8']];
+let i=0,likes={},skips={},x0=null,dx=0;
+const card=(d,back)=>`<div class="card${back?' back':''}" style="background:${d[4]}"><em>${d[3]}</em>${back?'':'<span class="stamp" id="stamp">KEEP</span>'}<h2>${esc(d[1])}</h2><small>${esc(d[2])}</small></div>`;
+function draw(){
+  if(i>=D.length){$('deck').hidden=true;$('sbtns').hidden=true;$('count').textContent='';$('df').hidden=false;return}
+  $('deck').hidden=false;$('sbtns').hidden=false;$('df').hidden=true;
+  $('deck').innerHTML=(D[i+1]?card(D[i+1],1):'')+card(D[i]);$('count').textContent=`${i+1} of ${D.length}`;
+  const t=$('deck').lastChild;
+  t.onpointerdown=e=>{x0=e.clientX;t.setPointerCapture(e.pointerId)};
+  t.onpointermove=e=>{if(x0===null)return;dx=e.clientX-x0;t.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;const s=$('stamp');s.textContent=dx>0?'KEEP':'DROP';s.style.opacity=Math.min(Math.abs(dx)/90,1)};
+  t.onpointerup=()=>{x0=null;if(Math.abs(dx)>90)decide(dx>0);else{t.style.transform='';$('stamp').style.opacity=0}dx=0};
+}
+function decide(keep){const d=D[i],o=keep?likes:skips;o[d[0]]=[...(o[d[0]]||[]),d[1]];
+  const t=$('deck').lastChild;t.style.transition='transform .25s';t.style.transform=`translateX(${keep?500:-500}px) rotate(${keep?25:-25}deg)`;setTimeout(()=>{i++;draw()},220)}
+$('yes').onclick=()=>decide(true);$('no').onclick=()=>decide(false);
+$('df').onsubmit=e=>{e.preventDefault();S.dna={likes,skips,skin:$('skin').value,hair:$('hair').value,budget:$('budget').value,avoid:$('avoid').value};S.city=$('city').value.trim();save();startApp()};
+$('redo').onclick=()=>{i=0;likes={};skips={};show('swipe');draw()};
+
+/* app */
+function startApp(){show('app');$('keywarn').hidden=S.hasKey!==false;$('date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});$('rt').value=S.routine||'';renderW();renderP()}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t))};
+$('gen').onclick=async()=>{const j=await run($('gen'),$('cards'),'fit');if(j)$('wx').textContent='Today: '+j.w};
+$('bf').onsubmit=e=>{e.preventDefault();run($('bgo'),$('bres'),'regret',{item:$('bi').value,price:$('bp').value})};
+$('cgo').onclick=()=>{S.routine=$('rt').value;save();if(!$('ing').value.trim())return;run($('cgo'),$('cres'),'ingredients',{text:$('ing').value})};
+$('tgo').onclick=()=>run($('tgo'),$('tres'),'trends');
+$('ef').onsubmit=e=>{e.preventDefault();run($('ego'),$('eres'),'event',{text:$('ev').value})};
+$('rt').onblur=()=>{S.routine=$('rt').value;save()};
+function renderW(){$('wl').innerHTML=S.wardrobe.length?S.wardrobe.map((x,n)=>`<li class="chip">${esc(x)}<button data-i="${n}" aria-label="Remove ${esc(x)}">×</button></li>`).join(''):'<p class="empty">Nothing here yet. Add what you own so outfits use real clothes.</p>'}
+$('wl').onclick=e=>{const n=e.target.dataset.i;if(n===undefined)return;S.wardrobe.splice(n,1);save();renderW()};
+$('wf').onsubmit=e=>{e.preventDefault();const n=$('wi').value.split(',').map(s=>s.trim()).filter(Boolean);if(!n.length)return;S.wardrobe.push(...n);$('wi').value='';save();renderW()};
+$('cf').onsubmit=e=>{e.preventDefault();if(!$('ci').value.trim())return;S.city=$('ci').value.trim();$('ci').value='';save();renderP()};
+function renderP(){const d=S.dna||{};let h=`<h3>City</h3><p>${esc(S.city||'Not set (using New Delhi)')}</p>`;
+  for(const [k,v] of Object.entries(d.likes||{}))h+=`<h3>${esc(k)}</h3><ul class="chips">${v.map(t=>`<li class="keep">${esc(t)}</li>`).join('')}</ul>`;
+  h+=`<h3>Skin</h3><p>${esc(d.skin||'')}</p><h3>Hair</h3><p>${esc(d.hair||'')}</p><h3>Budget per item</h3><p>${esc(d.budget||'')}</p>`;if(d.avoid)h+=`<h3>Avoid</h3><p>${esc(d.avoid)}</p>`;$('dna').innerHTML=h}
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='drip-os-backup.json';a.click()};
+$('imp').onclick=()=>$('impf').click();
+$('impf').onchange=async e=>{try{S={wardrobe:[],...JSON.parse(await e.target.files[0].text())};save();route()}catch{alert('That file is not a valid backup.')}};
+</script>
+</body>
+</html>
